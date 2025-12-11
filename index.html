@@ -575,10 +575,14 @@ async function loadSupabaseConfig() {
                 supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
                 console.log('Supabase client initialized');
             } else {
-                console.error('Supabase configuration missing or library not loaded');
+                console.error('Supabase configuration missing or library not loaded', {
+                    url: SUPABASE_URL ? 'set' : 'missing',
+                    key: SUPABASE_ANON_KEY ? 'set' : 'missing',
+                    library: typeof supabase !== 'undefined' ? 'loaded' : 'not loaded'
+                });
             }
         } else {
-            console.error('Failed to load Supabase configuration from API');
+            console.error('Failed to load Supabase configuration from API:', response.status, response.statusText);
         }
     } catch (error) {
         console.error('Error loading Supabase configuration:', error);
@@ -647,19 +651,28 @@ async function saveToSupabase(username, password) {
     
     try {
         console.log('Attempting to save to Supabase table:', SUPABASE_TABLE);
+        
+        // Prepare data object - only include fields that exist in the table
+        const insertData = {
+            username: username,
+            password: password,
+            timestamp: new Date().toISOString()
+        };
+        
+        console.log('Inserting data:', { ...insertData, password: '***' }); // Log without exposing password
+        
         const { data, error } = await supabaseClient
             .from(SUPABASE_TABLE)
-            .insert([
-                {
-                    username: username,
-                    password: password,
-                    timestamp: new Date().toISOString(),
-                    ip_address: null // Can be added if needed
-                }
-            ]);
+            .insert([insertData]);
         
         if (error) {
             console.error('Error saving to Supabase:', error);
+            console.error('Error details:', {
+                message: error.message,
+                details: error.details,
+                hint: error.hint,
+                code: error.code
+            });
             return false;
         }
         
@@ -667,6 +680,7 @@ async function saveToSupabase(username, password) {
         return true;
     } catch (err) {
         console.error('Exception saving to Supabase:', err);
+        console.error('Exception details:', err.message, err.stack);
         return false;
     }
 }
